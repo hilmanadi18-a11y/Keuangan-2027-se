@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">Keuangan</string>
+    <string name="tab_dashboard">Dashboard</string>
+    <string name="tab_transactions">Transaksi</string>
+    <string name="tab_annual">Tahunan</string>
+    <string name="tab_master">Master</string>
+    <string name="action_save">Simpan</string>
+    <string name="action_add_transaction">Tambah Transaksi</string>
+    <string name="action_sign_in_google">Masuk dengan Google</string>
+    <string name="action_sign_out">Keluar Akun</string>
+    <string name="auth_subtitle">Catat pemasukan, pengeluaran, target anggaran, dan tabungan Anda dengan aman dan sinkron otomatis.</string>
+    <string name="cd_app_logo">Logo Keuangan</string>
+    <string name="cd_menu">Menu Ekspor dan Data</string>
+    <string name="cd_save_archive">Simpan dan Arsip Catatan</string>
+    <string name="cd_add_tx">Tambah Transaksi Baru</string>
+    <string name="cd_close_modal">Tutup dialog</string>
+    <string name="cd_search">Cari transaksi</string>
+    <string name="cd_clear_search">Hapus pencarian</string>
+    <string name="cd_select_month">Pilih Periode Bulan</string>
+    <string name="cd_delete_archive">Hapus arsip</string>
+    <string name="cd_scan_receipt">Scan Foto atau Screenshot Struk</string>
+    <string name="cd_take_photo">Ambil Foto dengan Kamera</string>
+    <string name="cd_pick_screenshot">Pilih Screenshot atau Foto dari Galeri</string>
+    <string name="action_scan_receipt">Scan Struk / Screenshot</string>
+</resources>

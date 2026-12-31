@@ -1,0 +1,117 @@
+{
+  "entities": {
+    "FinanceSettings": {
+      "title": "FinanceSettings",
+      "description": "Per-user active period, start date, and onboarding seed state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "activeMonth": { "type": "string", "description": "Active period label e.g. Dec-2026." },
+        "startDate": { "type": "string", "description": "Optional YYYY-MM-DD fresh start date." },
+        "seeded": { "type": "boolean", "description": "Whether initial spreadsheet sample data was seeded." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "activeMonth", "seeded", "createdAt", "updatedAt"]
+    },
+    "FinanceTransaction": {
+      "title": "FinanceTransaction",
+      "description": "Single daily income, expense, or saving/investment entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "tanggal": { "type": "string", "description": "Transaction date in YYYY-MM-DD format." },
+        "jenis": {
+          "type": "string",
+          "enum": ["Pemasukan", "Pengeluaran", "Investasi/Simpanan"],
+          "description": "Cashflow direction."
+        },
+        "kategori": { "type": "string", "description": "Main category name." },
+        "sub": { "type": "string", "description": "Sub-category name." },
+        "keterangan": { "type": "string", "description": "Transaction description." },
+        "metode": { "type": "string", "description": "Payment method." },
+        "nominal": { "type": "integer", "description": "Amount in IDR (non-negative)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "tanggal", "jenis", "kategori", "sub", "keterangan", "metode", "nominal", "createdAt", "updatedAt"]
+    },
+    "BudgetTarget": {
+      "title": "BudgetTarget",
+      "description": "Monthly budget target for a main category.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "kategori": { "type": "string", "description": "Main category name." },
+        "target": { "type": "integer", "description": "Monthly target in IDR (non-negative)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "kategori", "target", "createdAt", "updatedAt"]
+    },
+    "SavingsGoal": {
+      "title": "SavingsGoal",
+      "description": "Savings target tracked automatically via keyword matching on investment/saving descriptions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "nama": { "type": "string", "description": "Goal display name." },
+        "keyword": { "type": "string", "description": "Case-insensitive keyword matched against transaction descriptions." },
+        "target": { "type": "integer", "description": "Goal amount in IDR." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "nama", "keyword", "target", "createdAt", "updatedAt"]
+    },
+    "FinanceArchive": {
+      "title": "FinanceArchive",
+      "description": "Saved snapshot archive metadata with subcollections for transactions and goals.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Archive name." },
+        "activeMonth": { "type": "string", "description": "Active period label when archived." },
+        "startDate": { "type": "string", "description": "Optional YYYY-MM-DD fresh start date." },
+        "transactionCount": { "type": "integer", "description": "Number of archived transactions." },
+        "goalCount": { "type": "integer", "description": "Number of archived savings goals." },
+        "totalPemasukan": { "type": "integer", "description": "Total income in IDR." },
+        "totalPengeluaran": { "type": "integer", "description": "Total expense in IDR." },
+        "totalTabungan": { "type": "integer", "description": "Total savings/investment in IDR." },
+        "budgets": { "type": "object", "description": "Map of budget slug to target amount in IDR." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "name", "activeMonth", "transactionCount", "goalCount", "totalPemasukan", "totalPengeluaran", "totalTabungan", "budgets", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/FinanceSettings" },
+      "description": "User finance settings and active period metadata."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/FinanceTransaction" },
+      "description": "Live user transactions."
+    },
+    "/users/{userId}/budgets/{budgetId}": {
+      "schema": { "$ref": "#/entities/BudgetTarget" },
+      "description": "Live user monthly budget targets."
+    },
+    "/users/{userId}/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/SavingsGoal" },
+      "description": "Live user savings goals."
+    },
+    "/users/{userId}/archives/{archiveId}": {
+      "schema": { "$ref": "#/entities/FinanceArchive" },
+      "description": "Saved finance archive headers."
+    },
+    "/users/{userId}/archives/{archiveId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/FinanceTransaction" },
+      "description": "Archived transaction snapshot entries."
+    },
+    "/users/{userId}/archives/{archiveId}/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/SavingsGoal" },
+      "description": "Archived savings goal snapshot entries."
+    }
+  }
+}

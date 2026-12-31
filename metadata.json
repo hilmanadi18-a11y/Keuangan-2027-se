@@ -1,0 +1,6 @@
+{
+  "name": "Keuangan",
+  "description": "Aplikasi pencatatan keuangan pribadi dengan dashboard anggaran, transaksi harian, rekap tahunan, target tabungan, arsip catatan, dan ekspor CSV/JSON.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

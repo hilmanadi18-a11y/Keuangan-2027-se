@@ -1,0 +1,235 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidDateString(value) {
+      return value is string && value.size() == 10 && value.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidMonthLabel(value) {
+      return value is string && value.size() == 8 && value.matches('^[A-Z][a-z]{2}-\\d{4}$');
+    }
+
+    function isValidSettings(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        isValidMonthLabel(data.activeMonth) &&
+        (!('startDate' in data) || data.startDate == null || isValidDateString(data.startDate)) &&
+        (!('customLabels' in data) || (data.customLabels is map && data.customLabels.size() <= 80)) &&
+        (!('customTips' in data) || (data.customTips is list && data.customTips.size() <= 30)) &&
+        (!('customMethods' in data) || (data.customMethods is list && data.customMethods.size() <= 30)) &&
+        (!('customMonths' in data) || (data.customMonths is list && data.customMonths.size() <= 36)) &&
+        data.seeded is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        isValidDateString(data.tanggal) &&
+        data.jenis is string && data.jenis in ['Pemasukan', 'Pengeluaran', 'Investasi/Simpanan'] &&
+        data.kategori is string && data.kategori.size() >= 1 && data.kategori.size() <= 100 &&
+        data.sub is string && data.sub.size() >= 1 && data.sub.size() <= 100 &&
+        data.keterangan is string && data.keterangan.size() >= 1 && data.keterangan.size() <= 200 &&
+        data.metode is string && data.metode.size() >= 1 && data.metode.size() <= 60 &&
+        data.nominal is int && data.nominal >= 0 && data.nominal <= 100000000000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBudget(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.kategori is string && data.kategori.size() >= 1 && data.kategori.size() <= 100 &&
+        data.target is int && data.target >= 0 && data.target <= 100000000000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidGoal(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 120 &&
+        data.keyword is string && data.keyword.size() >= 1 && data.keyword.size() <= 80 &&
+        data.target is int && data.target >= 1000 && data.target <= 100000000000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidArchive(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        isValidMonthLabel(data.activeMonth) &&
+        (!('startDate' in data) || data.startDate == null || isValidDateString(data.startDate)) &&
+        data.transactionCount is int && data.transactionCount >= 0 && data.transactionCount <= 100000 &&
+        data.goalCount is int && data.goalCount >= 0 && data.goalCount <= 500 &&
+        data.totalPemasukan is int && data.totalPemasukan >= 0 && data.totalPemasukan <= 10000000000000 &&
+        data.totalPengeluaran is int && data.totalPengeluaran >= 0 && data.totalPengeluaran <= 10000000000000 &&
+        data.totalTabungan is int && data.totalTabungan >= 0 && data.totalTabungan <= 10000000000000 &&
+        data.budgets is map && data.budgets.size() <= 20 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'activeMonth', 'seeded', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'activeMonth', 'startDate', 'seeded', 'customLabels', 'customTips', 'customMethods', 'customMonths', 'createdAt', 'updatedAt']) &&
+        isValidSettings(incoming(), userId);
+
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        isValidSettings(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['activeMonth', 'startDate', 'seeded', 'customLabels', 'customTips', 'customMethods', 'customMonths', 'updatedAt'])
+        );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /transactions/{txId} {
+        allow get: if isOwner(userId) && isValidId(txId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(txId) &&
+          incoming().keys().hasAll(['userId', 'tanggal', 'jenis', 'kategori', 'sub', 'keterangan', 'metode', 'nominal', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'tanggal', 'jenis', 'kategori', 'sub', 'keterangan', 'metode', 'nominal', 'createdAt', 'updatedAt']) &&
+          isValidTransaction(incoming(), userId);
+
+        allow update: if isOwner(userId) && isValidId(txId) &&
+          isValidTransaction(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['tanggal', 'jenis', 'kategori', 'sub', 'keterangan', 'metode', 'nominal', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(txId);
+      }
+
+      match /budgets/{budgetId} {
+        allow get: if isOwner(userId) && isValidId(budgetId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(budgetId) &&
+          incoming().keys().hasAll(['userId', 'kategori', 'target', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'kategori', 'target', 'createdAt', 'updatedAt']) &&
+          isValidBudget(incoming(), userId);
+
+        allow update: if isOwner(userId) && isValidId(budgetId) &&
+          isValidBudget(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['kategori', 'target', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(budgetId);
+      }
+
+      match /goals/{goalId} {
+        allow get: if isOwner(userId) && isValidId(goalId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(goalId) &&
+          incoming().keys().hasAll(['userId', 'nama', 'keyword', 'target', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'nama', 'keyword', 'target', 'createdAt', 'updatedAt']) &&
+          isValidGoal(incoming(), userId);
+
+        allow update: if isOwner(userId) && isValidId(goalId) &&
+          isValidGoal(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'keyword', 'target', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(goalId);
+      }
+
+      match /archives/{archiveId} {
+        allow get: if isOwner(userId) && isValidId(archiveId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(archiveId) &&
+          incoming().keys().hasAll(['userId', 'name', 'activeMonth', 'transactionCount', 'goalCount', 'totalPemasukan', 'totalPengeluaran', 'totalTabungan', 'budgets', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'activeMonth', 'startDate', 'transactionCount', 'goalCount', 'totalPemasukan', 'totalPengeluaran', 'totalTabungan', 'budgets', 'createdAt', 'updatedAt']) &&
+          isValidArchive(incoming(), userId);
+
+        allow update: if isOwner(userId) && isValidId(archiveId) &&
+          isValidArchive(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'activeMonth', 'startDate', 'transactionCount', 'goalCount', 'totalPemasukan', 'totalPengeluaran', 'totalTabungan', 'budgets', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(archiveId);
+
+        match /transactions/{txId} {
+          allow get: if isOwner(userId) && isValidId(archiveId) && isValidId(txId);
+          allow list: if isOwner(userId) && isValidId(archiveId);
+
+          allow create: if isOwner(userId) && isValidId(archiveId) && isValidId(txId) &&
+            incoming().keys().hasAll(['userId', 'tanggal', 'jenis', 'kategori', 'sub', 'keterangan', 'metode', 'nominal', 'createdAt', 'updatedAt']) &&
+            incoming().keys().hasOnly(['userId', 'tanggal', 'jenis', 'kategori', 'sub', 'keterangan', 'metode', 'nominal', 'createdAt', 'updatedAt']) &&
+            isValidTransaction(incoming(), userId);
+
+          allow update: if isOwner(userId) && isValidId(archiveId) && isValidId(txId) &&
+            isValidTransaction(incoming(), userId) &&
+            incoming().userId == existing().userId &&
+            incoming().createdAt == existing().createdAt &&
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['tanggal', 'jenis', 'kategori', 'sub', 'keterangan', 'metode', 'nominal', 'updatedAt'])
+            );
+
+          allow delete: if isOwner(userId) && isValidId(archiveId) && isValidId(txId);
+        }
+
+        match /goals/{goalId} {
+          allow get: if isOwner(userId) && isValidId(archiveId) && isValidId(goalId);
+          allow list: if isOwner(userId) && isValidId(archiveId);
+
+          allow create: if isOwner(userId) && isValidId(archiveId) && isValidId(goalId) &&
+            incoming().keys().hasAll(['userId', 'nama', 'keyword', 'target', 'createdAt', 'updatedAt']) &&
+            incoming().keys().hasOnly(['userId', 'nama', 'keyword', 'target', 'createdAt', 'updatedAt']) &&
+            isValidGoal(incoming(), userId);
+
+          allow update: if isOwner(userId) && isValidId(archiveId) && isValidId(goalId) &&
+            isValidGoal(incoming(), userId) &&
+            incoming().userId == existing().userId &&
+            incoming().createdAt == existing().createdAt &&
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'keyword', 'target', 'updatedAt'])
+            );
+
+          allow delete: if isOwner(userId) && isValidId(archiveId) && isValidId(goalId);
+        }
+      }
+    }
+  }
+}
